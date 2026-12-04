@@ -13,7 +13,7 @@ export const ESPUMAS_AVG_TIER = Math.round(ESPUMAS_TIERS.reduce((a, b) => a + b,
 
 export type PlayerLine = {
   player: ScoutPlayer; tier: number;
-  acs: number; avgScore: number; kd: number; adr: number; hs: number; kpr: number;
+  acs: number; kast: number; kd: number; adr: number; hs: number; kpr: number;
   fkpr: number; fdpr: number; winRate: number; threat: number;
   main: ScoutAgent | null; mainRole: Role | "Flex"; roles: Array<{ role: Role | "Flex"; games: number }>;
 };
@@ -59,7 +59,7 @@ export function playerLine(player: ScoutPlayer): PlayerLine {
     ? Math.min(100, (acs / 260) * 45 + Math.min(kd, 2) / 1.4 * 25 + (tier / 27) * 30)
     : (tier / 27) * 60;
   return {
-    player, tier, acs, avgScore: ratio(player.score, player.matches), kd, adr: ratio(player.damage, player.rounds), hs: ratio(player.headshots, player.shots),
+    player, tier, acs, kast: ratio(player.kast, player.rounds), kd, adr: ratio(player.damage, player.rounds), hs: ratio(player.headshots, player.shots),
     kpr: ratio(player.kills, player.rounds), fkpr: ratio(player.fk, player.rounds), fdpr: ratio(player.fd, player.rounds),
     winRate: ratio(player.wins, player.matches), threat, main, mainRole: main ? agentRole(main.id) : "Flex",
     roles: [...roles.entries()].map(([role, games]) => ({ role, games })).sort((a, b) => b.games - a.games),
@@ -124,7 +124,6 @@ function gamePlan(report: Report): PlanItem[] {
   const plan: PlanItem[] = [];
   const active = report.lines.filter((line) => line.player.rounds > 0);
   if (!report.lines.length) return plan;
-  const score = (value: number) => Math.round(value).toLocaleString("pt-BR");
 
   const gap = report.avgTier - ESPUMAS_AVG_TIER;
   plan.push({
@@ -139,13 +138,13 @@ function gamePlan(report: Report): PlanItem[] {
   const star = active[0];
   if (star) plan.push({
     kind: "ameaca", line: star, title: `${star.player.name} é quem carrega`,
-    text: `${star.player.rank.current ?? tierName(star.tier)}, score médio de ${score(star.avgScore)} e K/D ${dec(star.kd)} nas últimas ${star.player.matches} competitivas${star.main ? `, principalmente de ${star.main.name}` : ""}. Descubram onde ele está cedo, não deem duelo isolado e troquem a kill sempre em dupla.`,
+    text: `${star.player.rank.current ?? tierName(star.tier)}, KAST de ${pct(star.kast)} e K/D ${dec(star.kd)} nas últimas ${star.player.matches} competitivas${star.main ? `, principalmente de ${star.main.name}` : ""}. Descubram onde ele está cedo, não deem duelo isolado e troquem a kill sempre em dupla.`,
   });
 
   const weak = active.at(-1);
   if (weak && active.length >= 3) plan.push({
     kind: "alvo", line: weak, title: `Pressionem o lado do ${weak.player.name}`,
-    text: `É o elo mais vulnerável no recorte (${weak.player.rank.current ?? tierName(weak.tier)}, K/D ${dec(weak.kd)}, score médio de ${score(weak.avgScore)}). Descubram o site que ele segura e forcem as execuções por lá.`,
+    text: `É o elo mais vulnerável no recorte (${weak.player.rank.current ?? tierName(weak.tier)}, K/D ${dec(weak.kd)}, KAST de ${pct(weak.kast)}). Descubram o site que ele segura e forcem as execuções por lá.`,
   });
 
   if (report.bans.length || report.picks.length) plan.push({

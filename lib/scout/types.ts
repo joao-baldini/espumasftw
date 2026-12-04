@@ -1,11 +1,11 @@
 export type SideRecord = { won: number; played: number };
 
-export type ScoutAgent = { id: string; name: string; games: number; wins: number; kills: number; deaths: number; score: number; rounds: number };
+export type ScoutAgent = { id: string; name: string; games: number; wins: number; kills: number; deaths: number; score: number; rounds: number; kast: number };
 export type ScoutMap = { name: string; games: number; wins: number; roundsWon: number; roundsLost: number };
 export type ScoutMate = { puuid: string; name: string; tag: string; games: number };
 export type ScoutRecent = {
   matchId: string; date: string; map: string; agent: string; agentId: string; won: boolean;
-  score: [number, number]; kills: number; deaths: number; assists: number; acs: number; points: number;
+  score: [number, number]; kills: number; deaths: number; assists: number; acs: number; kast: number;
 };
 
 export type ScoutRank = {
@@ -18,7 +18,7 @@ export type ScoutPlayer = {
   rank: ScoutRank;
   matches: number; wins: number; rounds: number;
   kills: number; deaths: number; assists: number; score: number; damage: number;
-  headshots: number; shots: number; fk: number; fd: number;
+  headshots: number; shots: number; fk: number; fd: number; kast: number;
   sides: { attack: SideRecord; defense: SideRecord };
   agents: ScoutAgent[]; maps: ScoutMap[]; partyMates: ScoutMate[]; recent: ScoutRecent[];
   fetchedAt: string;

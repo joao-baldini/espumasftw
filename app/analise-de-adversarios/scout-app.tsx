@@ -12,7 +12,6 @@ const SLOTS = 5;
 const STORAGE = "espumas:scout";
 const MAP_THUMBS = new Set(["abyss", "ascent", "bind", "corrode", "haven", "lotus", "split", "summit", "sunset"]);
 const { pct, dec } = format;
-const int = (value: number) => Math.round(value).toLocaleString("pt-BR");
 const PLAN_LABEL = { elo: "Elo", ameaca: "Ameaça", alvo: "Alvo", veto: "Veto" } as const;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -220,7 +219,7 @@ function PlayerCard({ line, rank, total }: { line: PlayerLine; rank: number; tot
     {badge && <span className={rank === 0 ? styles.badgeHot : styles.badgeCold}>{badge}</span>}
     {player.rounds ? <>
       <dl className={styles.numbers}>
-        <div><dt>Score</dt><dd>{int(line.avgScore)}</dd></div>
+        <div><dt>KAST</dt><dd>{pct(line.kast)}</dd></div>
         <div><dt>K/D</dt><dd>{dec(line.kd)}</dd></div>
         <div><dt>ADR</dt><dd>{Math.round(line.adr)}</dd></div>
         <div><dt>HS%</dt><dd>{pct(line.hs)}</dd></div>
@@ -233,13 +232,13 @@ function PlayerCard({ line, rank, total }: { line: PlayerLine; rank: number; tot
           return <li key={agent.id}>
             {info && <img src={info.icon} alt="" />}
             <span className={styles.agentName}><strong>{agent.name}</strong><small>{agent.games} {agent.games === 1 ? "partida" : "partidas"} · {agent.wins}V</small></span>
-            <span className={styles.agentStat}><small>Score</small><b>{int(agent.score / agent.games)}</b></span>
+            <span className={styles.agentStat}><small>KAST</small><b>{pct(agent.kast / agent.rounds)}</b></span>
             <span className={styles.agentStat}><small>K/D</small><b>{dec(agent.kills / Math.max(1, agent.deaths))}</b></span>
           </li>;
         })}
       </ul>
       <div className={styles.recent} aria-label="Últimas partidas">
-        {player.recent.map((match) => <span key={match.matchId} data-won={match.won} title={`${match.map} · ${match.agent} · ${match.score[0]}-${match.score[1]} · ${match.kills}/${match.deaths}/${match.assists} · score ${int(match.points)}`} />)}
+        {player.recent.map((match) => <span key={match.matchId} data-won={match.won} title={`${match.map} · ${match.agent} · ${match.score[0]}-${match.score[1]} · ${match.kills}/${match.deaths}/${match.assists} · KAST ${pct(match.kast)}`} />)}
       </div>
     </> : <p className={styles.muted}>Sem competitivas recentes para analisar. Entrou só pelo elo.</p>}
   </article>;
@@ -300,7 +299,7 @@ function PlanVisual({ item }: { item: PlanItem }) {
   const icon = tierIcon(line.tier);
   return <div className={styles.planPlayer} style={{ ["--tier" as string]: tierColor(line.tier) }}>
     {agent && <img className={styles.planAgent} src={agent.icon} alt="" />}
-    <span><b>{line.player.name}</b><small>{line.main?.name ?? "—"} · K/D {dec(line.kd)} · score {int(line.avgScore)}</small></span>
+    <span><b>{line.player.name}</b><small>{line.main?.name ?? "—"} · K/D {dec(line.kd)} · KAST {pct(line.kast)}</small></span>
     {icon && <img className={styles.planRank} src={icon} alt="" />}
   </div>;
 }

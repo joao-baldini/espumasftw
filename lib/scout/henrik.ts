@@ -5,6 +5,7 @@ import type { ScoutAgent, ScoutMap, ScoutPlayer, ScoutResult } from "./types";
 const BASE = "https://api.henrikdev.xyz/valorant";
 const MATCHES = 10;
 const TTL = 15 * 60 * 1000;
+// v2: inclui KAST.
 const cache = new Map<string, { at: number; result: ScoutResult }>();
 
 class HenrikError extends Error {
@@ -42,7 +43,7 @@ type Match = {
   metadata: { match_id: string; map: { name: string }; started_at: string; is_completed: boolean };
   players: MatchPlayer[]; teams: Team[];
   rounds: Array<{ winning_team: string; winning_team_role: "Attacker" | "Defender" }>;
-  kills: Array<{ round: number; time_in_round_in_ms: number; killer: { puuid: string }; victim: { puuid: string } }>;
+  kills: Array<{ round: number; time_in_round_in_ms: number; killer: { puuid: string; team: string }; victim: { puuid: string }; assistants?: Array<{ puuid: string }> }>;
 };
 
 const seg = encodeURIComponent;
@@ -98,7 +99,7 @@ function summarize(account: Account, mmr: Mmr | null, matches: Match[]): ScoutPl
       peak: translateTier(mmr?.peak?.tier?.name), peakTierId: mmr?.peak?.tier?.id ?? 0,
     },
     matches: 0, wins: 0, rounds: 0, kills: 0, deaths: 0, assists: 0, score: 0, damage: 0,
-    headshots: 0, shots: 0, fk: 0, fd: 0,
+    headshots: 0, shots: 0, fk: 0, fd: 0, kast: 0,
     sides: { attack: { won: 0, played: 0 }, defense: { won: 0, played: 0 } },
     agents: [], maps: [], partyMates: [], recent: [], fetchedAt: new Date().toISOString(),
   };
@@ -136,9 +137,22 @@ function summarize(account: Account, mmr: Mmr | null, matches: Match[]): ScoutPl
       side.played++; if (won) side.won++;
     }
 
-    const agent = agents.get(me.agent.id) ?? { id: me.agent.id, name: me.agent.name, games: 0, wins: 0, kills: 0, deaths: 0, score: 0, rounds: 0 };
+    // KAST: rounds com kill, assistência, sobrevivência ou morte trocada por um aliado em até 5 segundos.
+    let kastRounds = 0;
+    for (let round = 0; round < rounds; round++) {
+      const roundKills = match.kills.filter((kill) => kill.round === round);
+      const death = roundKills.find((kill) => kill.victim.puuid === me.puuid);
+      const counted = !death
+        || roundKills.some((kill) => kill.killer.puuid === me.puuid || kill.assistants?.some((mate) => mate.puuid === me.puuid))
+        || roundKills.some((kill) => kill.victim.puuid === death.killer.puuid && kill.killer.team === me.team_id
+          && kill.time_in_round_in_ms >= death.time_in_round_in_ms && kill.time_in_round_in_ms - death.time_in_round_in_ms <= 5000);
+      if (counted) kastRounds++;
+    }
+    player.kast += kastRounds;
+
+    const agent = agents.get(me.agent.id) ?? { id: me.agent.id, name: me.agent.name, games: 0, wins: 0, kills: 0, deaths: 0, score: 0, rounds: 0, kast: 0 };
     agent.games++; if (team.won) agent.wins++;
-    agent.kills += s.kills; agent.deaths += s.deaths; agent.score += s.score; agent.rounds += rounds;
+    agent.kills += s.kills; agent.deaths += s.deaths; agent.score += s.score; agent.rounds += rounds; agent.kast += kastRounds;
     agents.set(agent.id, agent);
 
     const mapName = match.metadata.map.name;
@@ -156,7 +170,7 @@ function summarize(account: Account, mmr: Mmr | null, matches: Match[]): ScoutPl
     player.recent.push({
       matchId: match.metadata.match_id, date: match.metadata.started_at, map: mapName,
       agent: me.agent.name, agentId: me.agent.id, won: team.won, score: [team.rounds.won, team.rounds.lost],
-      kills: s.kills, deaths: s.deaths, assists: s.assists, acs: Math.round(s.score / rounds), points: s.score,
+      kills: s.kills, deaths: s.deaths, assists: s.assists, acs: Math.round(s.score / rounds), kast: kastRounds / rounds,
     });
   }
 
