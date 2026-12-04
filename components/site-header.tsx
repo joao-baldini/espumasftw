@@ -1,8 +1,9 @@
+/* eslint-disable @next/next/no-img-element -- escudo pequeno e local */
 import Link from "next/link";
 
 export function SiteHeader({ active = "compositions" }: { active?: "compositions" | "vlr" | "scout" }) {
   return <header className="topbar">
-    <Link className="brand" href="/" aria-label="Espumas, início"><span className="brand-mark">E</span><div><strong>ESPUMAS</strong><small>VALORANT</small></div></Link>
+    <Link className="brand" href="/" aria-label="Espumas, início"><img className="brand-crest" src="/teams/espumas-crest.webp" alt="" width={46} height={44} /><div><strong>ESPUMAS</strong><small>VALORANT</small></div></Link>
     <nav className="site-nav" aria-label="Navegação do site">
       <Link href="/" aria-current={active === "compositions" ? "page" : undefined}>Composições</Link>
       <Link href="/vlr-dos-espumas" aria-current={active === "vlr" ? "page" : undefined}>VLR dos Espumas</Link>

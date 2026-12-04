@@ -5,7 +5,7 @@ export type ScoutMap = { name: string; games: number; wins: number; roundsWon: n
 export type ScoutMate = { puuid: string; name: string; tag: string; games: number };
 export type ScoutRecent = {
   matchId: string; date: string; map: string; agent: string; agentId: string; won: boolean;
-  score: [number, number]; kills: number; deaths: number; assists: number; acs: number;
+  score: [number, number]; kills: number; deaths: number; assists: number; acs: number; points: number;
 };
 
 export type ScoutRank = {

@@ -56,7 +56,7 @@ export function BoardItemView({ item, meter, selected, viewRotation }: { item: B
           const angle = item.rotation * Math.PI / 180;
           const hx = item.x + Math.cos(angle) * distance;
           const hy = item.y + Math.sin(angle) * distance;
-          return <g data-handle="rotate" className="rotate-handle"><line x1={item.x} y1={item.y} x2={hx} y2={hy} stroke="#fff" strokeOpacity={0.6} strokeDasharray="3 3" /><circle cx={hx} cy={hy} r={8} fill="#ed145b" stroke="#fff" strokeWidth={2} /></g>;
+          return <g data-handle="rotate" className="rotate-handle"><line x1={item.x} y1={item.y} x2={hx} y2={hy} stroke="#fff" strokeOpacity={0.6} strokeDasharray="3 3" /><circle cx={hx} cy={hy} r={8} fill="#b4f20f" stroke="#fff" strokeWidth={2} /></g>;
         })()}
       </g>;
     }

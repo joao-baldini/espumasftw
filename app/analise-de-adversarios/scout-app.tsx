@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- ícones pequenos e externos (elos) */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { agentInfo, buildReport, ESPUMAS_AVG_TIER, format, type PlayerLine, type Report } from "@/lib/scout/report";
+import { agentInfo, buildReport, ESPUMAS_AVG_TIER, format, type PlanItem, type PlayerLine, type Report } from "@/lib/scout/report";
 import { tierColor, tierIcon, tierName } from "@/lib/scout/ranks";
 import type { EspumasMap, ScoutPlayer, ScoutResult } from "@/lib/scout/types";
 import styles from "./scout.module.css";
@@ -12,6 +12,8 @@ const SLOTS = 5;
 const STORAGE = "espumas:scout";
 const MAP_THUMBS = new Set(["abyss", "ascent", "bind", "corrode", "haven", "lotus", "split", "summit", "sunset"]);
 const { pct, dec } = format;
+const int = (value: number) => Math.round(value).toLocaleString("pt-BR");
+const PLAN_LABEL = { elo: "Elo", ameaca: "Ameaça", alvo: "Alvo", veto: "Veto" } as const;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function ScoutApp({ espumas }: { espumas: EspumasMap[] }) {
@@ -152,13 +154,6 @@ function ReportView({ report, team, excluded }: { report: Report; team: string; 
     {excluded.length > 0 && <p className={styles.excluded}>Fora da análise: {excluded.map((slot) => `${slot.id} (${slot.message})`).join(" · ")}</p>}
 
     <section className={styles.block}>
-      <header><span className="eyebrow">Plano de jogo</span><h3>Como jogar contra eles</h3></header>
-      <ol className={styles.plan}>
-        {report.plan.map((item, index) => <li key={index}><span>{item.tag}</span><div><strong>{item.title}</strong><p>{item.text}</p></div></li>)}
-      </ol>
-    </section>
-
-    <section className={styles.block}>
       <header><span className="eyebrow">Jogadores</span><h3>Ordenados por nível de ameaça</h3></header>
       <div className={styles.players}>{report.lines.map((line, index) => <PlayerCard key={line.player.puuid} line={line} rank={index} total={report.lines.length} />)}</div>
     </section>
@@ -195,6 +190,7 @@ function ReportView({ report, team, excluded }: { report: Report; team: string; 
         </table>
       </section>
     </div>
+    <GamePlan plan={report.plan} />
     <p className={styles.source}>Dados das últimas 10 competitivas de cada jogador via HenrikDev API, lidos em {report.lines[0] ? new Date(report.lines[0].player.fetchedAt).toLocaleString("pt-BR") : "—"}. A campanha dos Espumas vem do VLR dos Espumas.</p>
   </div>;
 }
@@ -224,7 +220,7 @@ function PlayerCard({ line, rank, total }: { line: PlayerLine; rank: number; tot
     {badge && <span className={rank === 0 ? styles.badgeHot : styles.badgeCold}>{badge}</span>}
     {player.rounds ? <>
       <dl className={styles.numbers}>
-        <div><dt>ACS</dt><dd>{Math.round(line.acs)}</dd></div>
+        <div><dt>Score</dt><dd>{int(line.avgScore)}</dd></div>
         <div><dt>K/D</dt><dd>{dec(line.kd)}</dd></div>
         <div><dt>ADR</dt><dd>{Math.round(line.adr)}</dd></div>
         <div><dt>HS%</dt><dd>{pct(line.hs)}</dd></div>
@@ -234,14 +230,16 @@ function PlayerCard({ line, rank, total }: { line: PlayerLine; rank: number; tot
       <ul className={styles.agents}>
         {player.agents.slice(0, 4).map((agent) => {
           const info = agentInfo(agent.id);
-          return <li key={agent.id} title={`${agent.name}: ${agent.games} partidas, ${agent.wins} vitórias`}>
+          return <li key={agent.id}>
             {info && <img src={info.icon} alt="" />}
-            <span><strong>{agent.name}</strong><small>{agent.games}× · {Math.round(agent.score / agent.rounds)} ACS · K/D {dec(agent.kills / Math.max(1, agent.deaths))}</small></span>
+            <span className={styles.agentName}><strong>{agent.name}</strong><small>{agent.games} {agent.games === 1 ? "partida" : "partidas"} · {agent.wins}V</small></span>
+            <span className={styles.agentStat}><small>Score</small><b>{int(agent.score / agent.games)}</b></span>
+            <span className={styles.agentStat}><small>K/D</small><b>{dec(agent.kills / Math.max(1, agent.deaths))}</b></span>
           </li>;
         })}
       </ul>
       <div className={styles.recent} aria-label="Últimas partidas">
-        {player.recent.map((match) => <span key={match.matchId} data-won={match.won} title={`${match.map} · ${match.agent} · ${match.score[0]}-${match.score[1]} · ${match.kills}/${match.deaths}/${match.assists} · ${match.acs} ACS`} />)}
+        {player.recent.map((match) => <span key={match.matchId} data-won={match.won} title={`${match.map} · ${match.agent} · ${match.score[0]}-${match.score[1]} · ${match.kills}/${match.deaths}/${match.assists} · score ${int(match.points)}`} />)}
       </div>
     </> : <p className={styles.muted}>Sem competitivas recentes para analisar. Entrou só pelo elo.</p>}
   </article>;
@@ -266,5 +264,43 @@ function MapCard({ map, kind }: { map: Report["maps"][number]; kind: "Banir" | "
     <small>{kind}</small>
     <strong>{map.name}</strong>
     <span>Eles {map.them.wins}/{map.them.games} · Nós {map.us ? `${map.us.wins}/${map.us.games}` : "—"}</span>
+  </div>;
+}
+
+function GamePlan({ plan }: { plan: PlanItem[] }) {
+  if (!plan.length) return null;
+  return <section className={styles.planBlock}>
+    <header><span className="eyebrow">Plano de jogo</span><h3>Como jogar contra eles</h3></header>
+    <ol className={styles.plan}>
+      {plan.map((item, index) => <li key={item.kind} data-kind={item.kind}>
+        <span className={styles.planIndex}>{String(index + 1).padStart(2, "0")}</span>
+        <div className={styles.planBody}>
+          <span className={styles.planTag}>{PLAN_LABEL[item.kind]}</span>
+          <strong>{item.title}</strong>
+          <p>{item.text}</p>
+        </div>
+        <div className={styles.planVisual}><PlanVisual item={item} /></div>
+      </li>)}
+    </ol>
+  </section>;
+}
+
+function PlanVisual({ item }: { item: PlanItem }) {
+  if (item.kind === "elo") return <div className={styles.versus}>
+    {([["Eles", item.their], ["Nós", item.ours]] as const).map(([label, tier]) => <span key={label} style={{ ["--tier" as string]: tierColor(tier) }}>
+      {tierIcon(tier) && <img src={tierIcon(tier)!} alt="" />}<small>{label}</small><b>{tierName(tier)}</b>
+    </span>)}
+  </div>;
+  if (item.kind === "veto") return <div className={styles.vetoMini}>
+    {item.bans.map((map) => <MapCard key={`b-${map.name}`} map={map} kind="Banir" />)}
+    {item.picks.map((map) => <MapCard key={`p-${map.name}`} map={map} kind="Escolher" />)}
+  </div>;
+  const { line } = item;
+  const agent = line.main ? agentInfo(line.main.id) : undefined;
+  const icon = tierIcon(line.tier);
+  return <div className={styles.planPlayer} style={{ ["--tier" as string]: tierColor(line.tier) }}>
+    {agent && <img className={styles.planAgent} src={agent.icon} alt="" />}
+    <span><b>{line.player.name}</b><small>{line.main?.name ?? "—"} · K/D {dec(line.kd)} · score {int(line.avgScore)}</small></span>
+    {icon && <img className={styles.planRank} src={icon} alt="" />}
   </div>;
 }

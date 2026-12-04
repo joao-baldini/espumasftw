@@ -156,7 +156,7 @@ function summarize(account: Account, mmr: Mmr | null, matches: Match[]): ScoutPl
     player.recent.push({
       matchId: match.metadata.match_id, date: match.metadata.started_at, map: mapName,
       agent: me.agent.name, agentId: me.agent.id, won: team.won, score: [team.rounds.won, team.rounds.lost],
-      kills: s.kills, deaths: s.deaths, assists: s.assists, acs: Math.round(s.score / rounds),
+      kills: s.kills, deaths: s.deaths, assists: s.assists, acs: Math.round(s.score / rounds), points: s.score,
     });
   }
 

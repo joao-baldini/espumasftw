@@ -13,7 +13,7 @@ export const ESPUMAS_AVG_TIER = Math.round(ESPUMAS_TIERS.reduce((a, b) => a + b,
 
 export type PlayerLine = {
   player: ScoutPlayer; tier: number;
-  acs: number; kd: number; adr: number; hs: number; kpr: number;
+  acs: number; avgScore: number; kd: number; adr: number; hs: number; kpr: number;
   fkpr: number; fdpr: number; winRate: number; threat: number;
   main: ScoutAgent | null; mainRole: Role | "Flex"; roles: Array<{ role: Role | "Flex"; games: number }>;
 };
@@ -25,7 +25,11 @@ export type MapLine = {
   edge: number;
 };
 
-export type PlanItem = { tag: string; title: string; text: string };
+export type PlanItem = { title: string; text: string } & (
+  | { kind: "elo"; their: number; ours: number; min: number; max: number }
+  | { kind: "ameaca" | "alvo"; line: PlayerLine }
+  | { kind: "veto"; bans: MapLine[]; picks: MapLine[] }
+);
 
 export type Report = {
   lines: PlayerLine[];
@@ -55,7 +59,7 @@ export function playerLine(player: ScoutPlayer): PlayerLine {
     ? Math.min(100, (acs / 260) * 45 + Math.min(kd, 2) / 1.4 * 25 + (tier / 27) * 30)
     : (tier / 27) * 60;
   return {
-    player, tier, acs, kd, adr: ratio(player.damage, player.rounds), hs: ratio(player.headshots, player.shots),
+    player, tier, acs, avgScore: ratio(player.score, player.matches), kd, adr: ratio(player.damage, player.rounds), hs: ratio(player.headshots, player.shots),
     kpr: ratio(player.kills, player.rounds), fkpr: ratio(player.fk, player.rounds), fdpr: ratio(player.fd, player.rounds),
     winRate: ratio(player.wins, player.matches), threat, main, mainRole: main ? agentRole(main.id) : "Flex",
     roles: [...roles.entries()].map(([role, games]) => ({ role, games })).sort((a, b) => b.games - a.games),
@@ -118,13 +122,14 @@ export function buildReport(players: ScoutPlayer[], espumas: EspumasMap[]): Repo
 
 function gamePlan(report: Report): PlanItem[] {
   const plan: PlanItem[] = [];
-  const { lines } = report;
-  const active = lines.filter((line) => line.player.rounds > 0);
-  if (!lines.length) return plan;
+  const active = report.lines.filter((line) => line.player.rounds > 0);
+  if (!report.lines.length) return plan;
+  const score = (value: number) => Math.round(value).toLocaleString("pt-BR");
 
   const gap = report.avgTier - ESPUMAS_AVG_TIER;
   plan.push({
-    tag: "Elo", title: gap >= 2 ? "Time acima do nosso no papel" : gap <= -2 ? "Somos favoritos no papel" : "Confronto equilibrado no papel",
+    kind: "elo", their: report.avgTier, ours: ESPUMAS_AVG_TIER, min: report.minTier, max: report.maxTier,
+    title: gap >= 2 ? "Time acima do nosso no papel" : gap <= -2 ? "Somos favoritos no papel" : "Confronto equilibrado no papel",
     text: `Elo médio deles: ${tierName(report.avgTier)} (do ${tierName(report.minTier)} ao ${tierName(report.maxTier)}). O nosso: ${tierName(ESPUMAS_AVG_TIER)}. `
       + (gap >= 2 ? "Joguem com disciplina: utilidade completa, trade sempre e nada de duelo seco."
         : gap <= -2 ? "Imponham o ritmo cedo, mas sem relaxar: time de elo menor costuma apostar em rush e jogada surpresa."
@@ -133,60 +138,21 @@ function gamePlan(report: Report): PlanItem[] {
 
   const star = active[0];
   if (star) plan.push({
-    tag: "Ameaça", title: `${star.player.name} é quem carrega`,
-    text: `${star.player.rank.current ?? tierName(star.tier)}, ${Math.round(star.acs)} de ACS e K/D ${dec(star.kd)} nas últimas ${star.player.matches} competitivas${star.main ? `, principalmente de ${star.main.name}` : ""}. Descubram onde ele está cedo, não deem duelo isolado e troquem a kill sempre em dupla.`,
+    kind: "ameaca", line: star, title: `${star.player.name} é quem carrega`,
+    text: `${star.player.rank.current ?? tierName(star.tier)}, score médio de ${score(star.avgScore)} e K/D ${dec(star.kd)} nas últimas ${star.player.matches} competitivas${star.main ? `, principalmente de ${star.main.name}` : ""}. Descubram onde ele está cedo, não deem duelo isolado e troquem a kill sempre em dupla.`,
   });
-
-  const entry = [...active].sort((a, b) => b.fkpr - a.fkpr)[0];
-  if (entry && entry.fkpr >= 0.1) {
-    const net = entry.player.fk - entry.player.fd;
-    plan.push({
-      tag: "Entrada", title: `${entry.player.name} abre os rounds`,
-      text: `${entry.player.fk} first kills e ${entry.player.fd} first deaths em ${entry.player.rounds} rounds. `
-        + (net >= 0 ? "Ganha mais do que perde: na defesa, joguem com crossfire e guardem utilidade para a entrada dele."
-          : "Entra muito, mas morre primeiro com frequência: segurem ângulos fora do padrão e punam a entrada."),
-    });
-  }
 
   const weak = active.at(-1);
   if (weak && active.length >= 3) plan.push({
-    tag: "Alvo", title: `Pressionem o lado do ${weak.player.name}`,
-    text: `É o elo mais vulnerável no recorte (${weak.player.rank.current ?? tierName(weak.tier)}, K/D ${dec(weak.kd)}, ${Math.round(weak.acs)} de ACS). Descubram o site que ele segura e forcem as execuções por lá.`,
-  });
-
-  const { attack, defense } = report.sides;
-  if (attack !== null && defense !== null && Math.abs(attack - defense) >= 0.06) {
-    const strongerAttack = attack > defense;
-    plan.push({
-      tag: "Lados", title: strongerAttack ? "Melhores no ataque" : "Melhores na defesa",
-      text: `Ganham ${pct(attack)} dos rounds de ataque e ${pct(defense)} dos de defesa. `
-        + (strongerAttack ? "Se tiverem a escolha de lado, comecem na defesa para segurar o lado forte deles no primeiro tempo. Caprichem no retake."
-          : "Se tiverem a escolha de lado, comecem no ataque contra a defesa mais fraca deles. No ataque, joguem default lento e executem com utilidade completa."),
-    });
-  }
-
-  const aim = [...active].sort((a, b) => b.hs - a.hs)[0];
-  if (aim && aim.hs >= 0.24) plan.push({
-    tag: "Mira", title: `${aim.player.name} mira na cabeça`,
-    text: `${pct(aim.hs)} de headshot. Evitem segurar ângulo parado na altura da cabeça: usem utilidade para tirar a visão dele antes do duelo.`,
-  });
-
-  const roles = report.roleCount;
-  if (!roles.Controlador) plan.push({ tag: "Comp", title: "Sem smoker fixo", text: "Nenhum main joga de controlador. Esperem smokes improvisadas ou tardias: executem rápido em sites abertos e explorem os retakes sem visão bloqueada." });
-  if ((roles.Duelista ?? 0) >= 2) plan.push({ tag: "Comp", title: "Time agressivo", text: `${roles.Duelista} jogadores têm duelista como principal. Esperem push e entradas rápidas: segurem crossfire, joguem para o retake e deixem eles se cansarem.` });
-  if (!roles.Iniciador) plan.push({ tag: "Comp", title: "Pouca informação", text: "Ninguém joga de iniciador como principal. Fakes, lurks e rotações tardias tendem a funcionar." });
-  if (!roles.Sentinela) plan.push({ tag: "Comp", title: "Flanco desprotegido", text: "Sem sentinela fixo: o lurk pelo flanco tem espaço e o pós-plant deles é mais frágil." });
-
-  if (report.duos[0]) plan.push({
-    tag: "Entrosamento", title: `${report.duos[0].a} e ${report.duos[0].b} jogam juntos`,
-    text: `Jogaram ${report.duos[0].games} das últimas partidas na mesma party. Esperem jogadas coordenadas da dupla; separar os dois com utilidade quebra o entrosamento.`,
+    kind: "alvo", line: weak, title: `Pressionem o lado do ${weak.player.name}`,
+    text: `É o elo mais vulnerável no recorte (${weak.player.rank.current ?? tierName(weak.tier)}, K/D ${dec(weak.kd)}, score médio de ${score(weak.avgScore)}). Descubram o site que ele segura e forcem as execuções por lá.`,
   });
 
   if (report.bans.length || report.picks.length) plan.push({
-    tag: "Veto", title: "Mapas",
+    kind: "veto", bans: report.bans, picks: report.picks, title: "Como vetar os mapas",
     text: [
-      report.bans.length ? `Banir ${report.bans.map((map) => map.name).join(" e ")} (onde eles mais jogam e vencem).` : "",
-      report.picks.length ? `Puxar para ${report.picks.map((map) => map.name).join(" ou ")} (nosso histórico é melhor que o deles).` : "",
+      report.bans.length ? `Banir ${report.bans.map((map) => map.name).join(" e ")}, onde eles mais jogam e vencem.` : "",
+      report.picks.length ? `Puxar para ${report.picks.map((map) => map.name).join(" ou ")}, onde o nosso histórico é melhor que o deles.` : "",
     ].filter(Boolean).join(" "),
   });
   return plan;
