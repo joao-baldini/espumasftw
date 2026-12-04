@@ -4,7 +4,8 @@ const noStore = { "Cache-Control": "no-store" };
 
 export async function GET(request: Request) {
   const riotId = new URL(request.url).searchParams.get("riotId")?.slice(0, 40) ?? "";
-  const key = process.env.HENRIKDEV_API_KEY;
+  // Tolera espaços, aspas ou "Bearer " colados junto com a chave no painel.
+  const key = process.env.HENRIKDEV_API_KEY?.trim().replace(/^["']|["']$/g, "").replace(/^Bearer\s+/i, "");
   if (!key) return Response.json({ status: "error", riotId, message: "A chave da HenrikDev API não está configurada no servidor." }, { status: 503, headers: noStore });
 
   const result = await scoutPlayer(riotId, key);

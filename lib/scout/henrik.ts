@@ -61,6 +61,7 @@ export async function scoutPlayer(riotId: string, key: string): Promise<ScoutRes
     if (error instanceof HenrikError) {
       if (error.status === 429) return { status: "rate_limited", riotId, message: "Limite da API atingido. Tentando de novo em instantes.", retryAfter: error.retryAfter };
       if (error.status === 404) result = { status: "not_found", riotId, message: "Conta não encontrada. Confira o nome e a tag." };
+      else if (error.status === 401) return { status: "error", riotId, message: "A HenrikDev recusou a chave do servidor (401). Confira HENRIKDEV_API_KEY na Vercel e faça um redeploy." };
       else if (error.status === 403 || /private/i.test(error.message)) result = { status: "private", riotId, message: "Perfil privado: fica fora da análise." };
       else return { status: "error", riotId, message: `A API respondeu ${error.status}: ${error.message}` };
     } else {
